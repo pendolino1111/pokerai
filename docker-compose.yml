@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - DEBUG=1
+    volumes:
+      - ./backend:/app/backend
+      - ./frontend:/app/frontend
+    command: python backend/main.py
+    depends_on:
+      - screenshot-server
+    networks:
+      - pokerai
+
+  screenshot-server:
+    image: python:3.11-slim
+    working_dir: /app
+    volumes:
+      - ./windows_capture:/app
+    command: bash -c "pip install -r requirements_windows.txt && python screenshot_server.py"
+    ports:
+      - "9000:9000"
+    networks:
+      - pokerai
+
+networks:
+  pokerai:
+    driver: bridge

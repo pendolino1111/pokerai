@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PokerAI - Real-time Card Detection</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #1a1a1a;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            color: #00ff00;
+            text-shadow: 0 0 10px #00ff00;
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #222;
+            border-radius: 8px;
+            border: 1px solid #00ff00;
+        }
+
+        .status-item {
+            text-align: center;
+        }
+
+        .status-label {
+            color: #888;
+            font-size: 0.9em;
+        }
+
+        .status-value {
+            color: #00ff00;
+            font-size: 1.3em;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 20px;
+        }
+
+        .video-container {
+            position: relative;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 2px solid #00ff00;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.3);
+        }
+
+        #canvas {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .status-overlay {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 15px;
+            border-radius: 5px;
+            font-size: 0.9em;
+            border: 1px solid #00ff00;
+        }
+
+        .sidebar {
+            background: #222;
+            border-radius: 8px;
+            padding: 20px;
+            border: 1px solid #00ff00;
+            overflow-y: auto;
+            max-height: 600px;
+        }
+
+        .sidebar h3 {
+            color: #00ff00;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+            border-bottom: 1px solid #00ff00;
+            padding-bottom: 10px;
+        }
+
+        .detection-item {
+            background: #1a1a1a;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            border-left: 3px solid #00ff00;
+        }
+
+        .detection-label {
+            font-weight: bold;
+            color: #00ff00;
+            margin-bottom: 5px;
+        }
+
+        .detection-conf {
+            color: #888;
+            font-size: 0.85em;
+        }
+
+        .detection-ocr {
+            background: rgba(0, 255, 0, 0.1);
+            padding: 8px;
+            border-radius: 3px;
+            margin-top: 8px;
+            font-size: 0.85em;
+            color: #aaa;
+            word-break: break-word;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        button {
+            flex: 1;
+            padding: 10px;
+            background: #00ff00;
+            color: #000;
+            border: none;
+            border-radius: 5px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        button:hover {
+            background: #00dd00;
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.5);
+        }
+
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .connection-status {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 10px 15px;
+            border-radius: 5px;
+            font-size: 0.9em;
+            font-weight: bold;
+        }
+
+        .connected {
+            background: #00ff00;
+            color: #000;
+        }
+
+        .disconnected {
+            background: #ff3333;
+            color: #fff;
+        }
+
+        .loading {
+            background: #ffaa00;
+            color: #000;
+        }
+
+        @media (max-width: 1024px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+            .sidebar {
+                max-height: none;
+            }
+        }
+
+        .fps-counter {
+            color: #00ff00;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎴 PokerAI</h1>
+            <p>Real-time Card Detection using YOLO + GPU</p>
+        </header>
+
+        <div class="status-bar">
+            <div class="status-item">
+                <div class="status-label">Status</div>
+                <div class="status-value" id="status-text">Connecting...</div>
+            </div>
+            <div class="status-item">
+                <div class="status-label">FPS</div>
+                <div class="status-value fps-counter" id="fps-value">0.0</div>
+            </div>
+            <div class="status-item">
+                <div class="status-label">Detections</div>
+                <div class="status-value" id="detection-count">0</div>
+            </div>
+            <div class="status-item">
+                <div class="status-label">Frames</div>
+                <div class="status-value" id="frame-count">0</div>
+            </div>
+        </div>
+
+        <div class="content">
+            <div class="video-container">
+                <canvas id="canvas"></canvas>
+                <div class="status-overlay">
+                    <div>PokerAI v1.0</div>
+                    <div id="overlay-fps" class="fps-counter">FPS: 0.0</div>
+                </div>
+            </div>
+
+            <div class="sidebar">
+                <h3>Detections</h3>
+                <div id="detections-list">
+                    <p style="color: #888;">Waiting for detections...</p>
+                </div>
+
+                <div class="controls">
+                    <button id="screenshot-btn">📸 Capture</button>
+                    <button id="clear-btn">🗑️ Clear</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="connection-status disconnected" id="connection-status">
+        ● Disconnected
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const detectionsList = document.getElementById('detections-list');
+        const statusText = document.getElementById('status-text');
+        const connectionStatus = document.getElementById('connection-status');
+        const fpsValue = document.getElementById('fps-value');
+        const overlayFps = document.getElementById('overlay-fps');
+        const detectionCount = document.getElementById('detection-count');
+        const frameCount = document.getElementById('frame-count');
+
+        let ws = null;
+        let currentDetections = [];
+
+        function connect() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/ws`;
+            
+            console.log(`Connecting to: ${wsUrl}`);
+            
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = () => {
+                console.log('Connected to backend');
+                updateConnectionStatus(true);
+                statusText.textContent = 'Connected ✓';
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    
+                    // Draw image
+                    const img = new Image();
+                    img.src = `data:image/jpeg;base64,${data.image}`;
+                    
+                    img.onload = () => {
+                        canvas.width = img.width;
+                        canvas.height = img.height;
+                        ctx.drawImage(img, 0, 0);
+                    };
+
+                    // Update stats
+                    fpsValue.textContent = data.fps.toFixed(1);
+                    overlayFps.textContent = `FPS: ${data.fps.toFixed(1)}`;
+                    frameCount.textContent = data.frame;
+                    
+                    // Update detections
+                    currentDetections = data.detections;
+                    detectionCount.textContent = currentDetections.length;
+                    
+                    updateDetectionsList(currentDetections);
+                }
+                catch (e) {
+                    console.error('Error processing message:', e);
+                }
+            };
+
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                statusText.textContent = 'Error!';
+                updateConnectionStatus(false);
+            };
+
+            ws.onclose = () => {
+                console.log('Disconnected from backend');
+                updateConnectionStatus(false);
+                statusText.textContent = 'Disconnected';
+                
+                // Reconnect after 3 seconds
+                setTimeout(connect, 3000);
+            };
+        }
+
+        function updateConnectionStatus(connected) {
+            if (connected) {
+                connectionStatus.className = 'connection-status connected';
+                connectionStatus.textContent = '● Connected';
+            } else {
+                connectionStatus.className = 'connection-status disconnected';
+                connectionStatus.textContent = '● Disconnected';
+            }
+        }
+
+        function updateDetectionsList(detections) {
+            if (detections.length === 0) {
+                detectionsList.innerHTML = '<p style="color: #888;">No detections</p>';
+                return;
+            }
+
+            detectionsList.innerHTML = detections.map((det, idx) => `
+                <div class="detection-item">
+                    <div class="detection-label">${det.label.toUpperCase()}</div>
+                    <div class="detection-conf">Confidence: ${(det.confidence * 100).toFixed(1)}%</div>
+                    <div class="detection-conf">Box: [${det.bbox.x1}, ${det.bbox.y1}]</div>
+                    ${det.ocr_text ? `<div class="detection-ocr">📝 ${det.ocr_text}</div>` : ''}
+                </div>
+            `).join('');
+        }
+
+        document.getElementById('screenshot-btn').addEventListener('click', () => {
+            const link = document.createElement('a');
+            link.href = canvas.toDataURL('image/png');
+            link.download = `pokerai_${Date.now()}.png`;
+            link.click();
+        });
+
+        document.getElementById('clear-btn').addEventListener('click', () => {
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            detectionsList.innerHTML = '<p style="color: #888;">No detections</p>';
+        });
+
+        // Start connection
+        connect();
+    </script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+# PokerAI - WSL Backend Requirements
+# Install in WSL: pip install -r requirements.txt
+
+# Core
+fastapi==0.104.1
+uvicorn==0.24.0
+
+# Computer Vision & GPU
+opencv-python==4.8.1.78
+Pillow==10.1.0
+numpy==1.26.2
+
+# YOLOv8
+ultralytics==8.0.228
+
+# OCR
+easyocr==1.7.0
+
+# HTTP Requests
+requests==2.31.0
+
+# Optional but recommended
+python-dotenv==1.0.0
+pydantic==2.5.2
